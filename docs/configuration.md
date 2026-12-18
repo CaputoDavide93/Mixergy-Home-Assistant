@@ -45,14 +45,14 @@ Both modes create every sensor and binary sensor, monitoring is never restricted
 
 | Platform | Simple | Advanced |
 | -------- | ------ | -------- |
-| **Sensor** | ✅ All 18 sensors (19 with the cost sensor enabled) | ✅ Same |
-| **Binary sensor** | ✅ All 7 binary sensors | ✅ Same |
-| **Number** | ✅ Hot water boost slider only | ✅ All 7 number controls |
-| **Water heater** | ❌ | ✅ 1 entity |
-| **Switch** | ❌ | ✅ 4 switches |
-| **Select** | ❌ | ✅ 1 select |
-| **Button** | ❌ | ✅ 1 button |
-| **Datetime** | ❌ | ✅ 2 datetimes |
+| **Sensor** | ✅ Every sensor in the [entities reference](entities.md) | ✅ Same |
+| **Binary sensor** | ✅ Every binary sensor in the [entities reference](entities.md) | ✅ Same |
+| **Number** | ✅ Hot water boost slider only | ✅ Every number control in the [entities reference](entities.md) |
+| **Water heater** | ❌ | ✅ The water heater |
+| **Switch** | ❌ | ✅ The switches |
+| **Select** | ❌ | ✅ The select |
+| **Button** | ❌ | ✅ The button |
+| **Datetime** | ❌ | ✅ The holiday start and end datetimes |
 
 The [entities reference](entities.md) documents every entity in detail. In summary, Advanced mode adds:
 

@@ -88,6 +88,9 @@ async def async_attach_trigger(
         CONF_PLATFORM: "state",
         CONF_ENTITY_ID: config[CONF_ENTITY_ID],
         state_trigger.CONF_TO: to_state,
+        # Only a real flip counts: unavailable/unknown -> off is not
+        # "heating stopped" or "holiday ended".
+        state_trigger.CONF_FROM: STATE_OFF if to_state == STATE_ON else STATE_ON,
     }
     state_config = await state_trigger.async_validate_trigger_config(
         hass, state_config

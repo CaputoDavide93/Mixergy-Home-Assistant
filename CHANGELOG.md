@@ -42,6 +42,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Setup now shows "Invalid authentication" instead of failing with an error
+  when the account login is rejected while listing tanks or looking up the
+  serial number.
+- A persistent authentication failure while reading settings or the schedule
+  now starts the re-authentication prompt instead of being logged and hidden
+  behind the last good values.
+- Setting one holiday date no longer overwrites the other with an out-of-date
+  value: the other date is read fresh, at the moment of the write.
+- The "Heating stopped" and "Holiday ended" device triggers no longer fire when
+  the sensor goes from unavailable to off.
 - All schedule changes now share one locked read-modify-write path, so a new
   schedule writer cannot accidentally bypass lost-update protection. A
   rejected schedule write also leaves the last-known-good cached document
