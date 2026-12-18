@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-18
+
 ### Added
 
 - **Next scheduled charge** shows when the tank's own weekly programme next
