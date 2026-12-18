@@ -243,8 +243,9 @@ rules:
   strict-typing:
     status: done
     comment: |
-      py.typed ships and mypy runs strict in CI, clean on both the minimum and
-      current Home Assistant lanes. Strict was previously disabled on the
+      py.typed ships and mypy runs strict in CI against the minimum supported
+      Home Assistant only (the stricter direction; the current release
+      contains syntax mypy cannot parse at the project's Python target). Strict was previously disabled on the
       assumption that HA's partially-typed helpers would drown out real
       findings; it produced two genuine errors, both fixed at source. #28.
       Caveat: the rule also expects the integration's dependency to be typed.

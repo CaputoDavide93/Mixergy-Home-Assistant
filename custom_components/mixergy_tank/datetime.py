@@ -6,13 +6,12 @@ holiday mode from a UI picker (in addition to the services). Advanced mode only.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from homeassistant.components.datetime import DateTimeEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.util import dt as dt_util
 
 from .const import is_advanced_mode
 from .coordinator import MixergyConfigEntry, MixergyCoordinator
@@ -20,9 +19,6 @@ from .entity import MixergyEntity
 
 # Writes go through the cloud API; serialise them.
 PARALLEL_UPDATES = 1
-
-# Default span applied when only one end of the holiday window is set yet.
-_DEFAULT_SPAN = timedelta(days=7)
 
 
 async def async_setup_entry(
@@ -46,8 +42,8 @@ class MixergyHolidayDateTime(MixergyEntity, DateTimeEntity):
     """Writable holiday start/end datetime.
 
     Holiday mode is a single window (start + end) PUT together, so setting
-    one end reads the current value of the other (defaulting sensibly when
-    unset) and writes the whole window via the schedule write-lock in the API.
+    one end leaves the other to the API client, which reads it fresh inside the
+    schedule write-lock (defaulting sensibly when unset).
     """
 
     _attr_entity_category = EntityCategory.CONFIG
@@ -72,14 +68,9 @@ class MixergyHolidayDateTime(MixergyEntity, DateTimeEntity):
 
     async def async_set_value(self, value: datetime) -> None:
         """Set this end of the holiday window, preserving the other end."""
-        schedule = self.coordinator.data.schedule
-
-        if self._is_start:
-            start = value
-            end = schedule.holiday_end or (value + _DEFAULT_SPAN)
-        else:
-            end = value
-            start = schedule.holiday_start or dt_util.utcnow()
+        # The other end is resolved by the client inside its write lock,
+        # from a freshly fetched schedule, never from coordinator data.
+        start, end = (value, None) if self._is_start else (None, value)
 
         await self._async_write_command(
             self.coordinator.client.set_holiday_dates(start, end),

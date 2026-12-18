@@ -45,6 +45,10 @@ MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 _READ_CHUNK_BYTES = 64 * 1024
 
 
+# Holiday length assumed when only a start date is known.
+_DEFAULT_HOLIDAY_SPAN_MS = 7 * 24 * 3600 * 1000
+
+
 class MixergyApiError(Exception):
     """Base exception for Mixergy API errors."""
 
@@ -1378,6 +1382,10 @@ class MixergyApiClient:
                 "Mixergy settings fetch failed (using cached): %s",
                 settings_result,
             )
+            if isinstance(settings_result, MixergyAuthError):
+                # A cached value must never hide a revoked login: reauth
+                # has to start.
+                raise settings_result
             if self._last_settings is None:
                 # No prior good fetch — let it propagate.
                 raise settings_result
@@ -1392,6 +1400,8 @@ class MixergyApiClient:
                 "Mixergy schedule fetch failed (using cached): %s",
                 schedule_result,
             )
+            if isinstance(schedule_result, MixergyAuthError):
+                raise schedule_result
             if self._last_schedule is None:
                 raise schedule_result
             schedule = self._last_schedule
@@ -1537,7 +1547,7 @@ class MixergyApiClient:
                     raise MixergyApiError(f"{action} failed: {resp.status}")
 
     async def set_holiday_dates(
-        self, start: datetime, end: datetime
+        self, start: datetime | None, end: datetime | None
     ) -> None:
         """Set holiday mode dates.
 
@@ -1545,24 +1555,53 @@ class MixergyApiClient:
         fetch_schedule's tz=UTC read). Aware datetimes are converted
         explicitly. Both write and read now agree on timezone.
 
+        Either end may be None: it is then taken from the schedule document
+        fetched inside the write lock (so a concurrent write is never
+        overwritten with stale data), defaulting to a week after the start
+        or to now when the document has no holiday window yet.
+
         Serialised on _schedule_write_lock — see __init__.
         """
+        if start is None and end is None:
+            raise MixergyApiError("A holiday start or end date is required")
+
         def _to_utc_epoch_ms(d: datetime) -> int:
             if d.tzinfo is None:
                 d = d.replace(tzinfo=UTC)
             return int(d.astimezone(UTC).timestamp() * 1000)
 
-        start_ms = _to_utc_epoch_ms(start)
-        end_ms = _to_utc_epoch_ms(end)
-        if start_ms >= end_ms:
+        start_ms = None if start is None else _to_utc_epoch_ms(start)
+        end_ms = None if end is None else _to_utc_epoch_ms(end)
+        if start_ms is not None and end_ms is not None and start_ms >= end_ms:
             raise MixergyApiError(
                 "Holiday start date must be before the end date"
             )
 
         def mutate(raw: dict[str, Any]) -> None:
+            holiday = raw.get("holiday")
+            current = holiday if isinstance(holiday, dict) else {}
+            new_start, new_end = start_ms, end_ms
+            if new_start is None:
+                depart = current.get("departDate")
+                new_start = (
+                    depart
+                    if isinstance(depart, int) and not isinstance(depart, bool)
+                    else int(time.time() * 1000)
+                )
+            if new_end is None:
+                ret = current.get("returnDate")
+                new_end = (
+                    ret
+                    if isinstance(ret, int) and not isinstance(ret, bool)
+                    else new_start + _DEFAULT_HOLIDAY_SPAN_MS
+                )
+            if new_start >= new_end:
+                raise MixergyApiError(
+                    "Holiday start date must be before the end date"
+                )
             raw["holiday"] = {
-                "departDate": start_ms,
-                "returnDate": end_ms,
+                "departDate": new_start,
+                "returnDate": new_end,
             }
 
         await self._mutate_schedule(mutate, "Set holiday dates")

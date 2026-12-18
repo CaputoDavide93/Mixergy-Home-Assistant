@@ -299,6 +299,7 @@ async def test_device_trigger_attaches_via_the_core_state_trigger() -> None:
         st.async_validate_trigger_config = AsyncMock(side_effect=validate)
         st.async_attach_trigger = AsyncMock(return_value="unsub")
         st.CONF_TO = "to"
+        st.CONF_FROM = "from"
 
         result = await device_trigger.async_attach_trigger(
             MagicMock(), config, MagicMock(), MagicMock()
@@ -306,6 +307,8 @@ async def test_device_trigger_attaches_via_the_core_state_trigger() -> None:
 
     assert result == "unsub"
     assert captured["to"] == to_state
+    # unavailable -> off must not read as "heating stopped"
+    assert captured["from"] == ("off" if to_state == "on" else "on")
     assert captured["entity_id"] == config["entity_id"]
 
 
@@ -333,11 +336,11 @@ async def test_boost_number_shares_the_target_charge_unique_id() -> None:
     coordinator.client.set_target_charge.assert_awaited_once_with(70)
 
 
-async def test_holiday_datetime_derives_the_missing_end_of_the_window() -> None:
-    """Setting only one end of a holiday must not send a half-window.
+async def test_holiday_datetime_sends_only_the_chosen_end() -> None:
+    """Setting one end must not send the other from coordinator data.
 
-    The API needs both bounds, so setting the start with no stored end derives
-    a default span, and setting the end with no stored start anchors to now.
+    The coordinator copy can be a poll old; the client fills the other end
+    from a fresh schedule read inside its write lock.
     """
     import importlib
 
@@ -349,25 +352,21 @@ async def test_holiday_datetime_derives_the_missing_end_of_the_window() -> None:
     coordinator = _wh_coordinator()
     coordinator.client.set_holiday_dates = AsyncMock()
     coordinator.data.schedule = TankSchedule(
-        raw={}, default_heat_source="electric"
+        raw={},
+        default_heat_source="electric",
+        holiday_start=dt_util.utcnow(),
+        holiday_end=dt_util.utcnow(),
     )
 
     start_entity = dt_platform.MixergyHolidayDateTime(coordinator, is_start=True)
     chosen = dt_util.utcnow()
     await start_entity.async_set_value(chosen)
-
-    sent_start, sent_end = coordinator.client.set_holiday_dates.await_args[0]
-    assert sent_start == chosen
-    assert sent_end > chosen, "no end derived for an open-ended holiday"
+    assert coordinator.client.set_holiday_dates.await_args[0] == (chosen, None)
 
     coordinator.client.set_holiday_dates.reset_mock()
     end_entity = dt_platform.MixergyHolidayDateTime(coordinator, is_start=False)
-    future_end = chosen + __import__("datetime").timedelta(days=3)
-    await end_entity.async_set_value(future_end)
-
-    sent_start, sent_end = coordinator.client.set_holiday_dates.await_args[0]
-    assert sent_end == future_end
-    assert sent_start < future_end, "start must anchor before the chosen end"
+    await end_entity.async_set_value(chosen)
+    assert coordinator.client.set_holiday_dates.await_args[0] == (None, chosen)
 
 
 def test_naive_datetimes_are_localised_before_reaching_the_api() -> None:

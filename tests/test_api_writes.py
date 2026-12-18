@@ -1270,3 +1270,47 @@ async def test_state_is_parsed_in_both_wire_shapes(
     assert measurement.electric_heat_source is True
     assert measurement.is_heating is True
     assert measurement.in_holiday_mode is False
+
+
+async def test_set_holiday_dates_reads_the_other_end_fresh_inside_the_lock(
+    mock_aiohttp_session: MagicMock,
+) -> None:
+    """Setting only the start keeps the return date from the live document."""
+    from datetime import UTC, datetime
+
+    from custom_components.mixergy_tank.api import TankSchedule
+
+    client = _write_client(mock_aiohttp_session)
+    client.fetch_schedule = AsyncMock(
+        return_value=TankSchedule(
+            raw={"holiday": {"departDate": 1_000, "returnDate": 9_999_999_999_999}}
+        )
+    )
+    mock_aiohttp_session.request = AsyncMock(return_value=_make_resp(200, {}))
+
+    start = datetime(2026, 8, 10, 9, 0, tzinfo=UTC)
+    await client.set_holiday_dates(start, None)
+
+    sent = mock_aiohttp_session.request.await_args.kwargs["json"]["holiday"]
+    assert sent["departDate"] == int(start.timestamp() * 1000)
+    assert sent["returnDate"] == 9_999_999_999_999
+
+
+async def test_set_holiday_dates_rejects_an_end_before_the_fresh_start(
+    mock_aiohttp_session: MagicMock,
+) -> None:
+    from datetime import UTC, datetime
+
+    from custom_components.mixergy_tank.api import TankSchedule
+
+    client = _write_client(mock_aiohttp_session)
+    client.fetch_schedule = AsyncMock(
+        return_value=TankSchedule(
+            raw={"holiday": {"departDate": 9_999_999_999_000, "returnDate": 9_999_999_999_999}}
+        )
+    )
+    mock_aiohttp_session.request = AsyncMock(return_value=_make_resp(200, {}))
+
+    with pytest.raises(MixergyApiError, match="before the end"):
+        await client.set_holiday_dates(None, datetime(2026, 8, 10, tzinfo=UTC))
+    mock_aiohttp_session.request.assert_not_awaited()
