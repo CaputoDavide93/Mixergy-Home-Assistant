@@ -43,5 +43,5 @@ Run `make check` before and after a change; anything green stays green.
 - Releases: roll `[Unreleased]` into a version, bump `manifest.json`, tag `vX.Y.Z`,
   `gh release create`.
 - Never commit secrets, keys, tokens, IP addresses, private hostnames or personal
-  e-mail. The one public contact address is 17005686+CaputoDavide93@users.noreply.github.com.
+  e-mail. No e-mail address is published in this repository: report vulnerabilities through GitHub private vulnerability reporting (Security tab, "Report a vulnerability") and everything else through Issues.
 - Keep this repository about Mixergy only: no mentions of other projects.
