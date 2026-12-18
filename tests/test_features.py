@@ -123,7 +123,8 @@ async def test_water_heater_away_mode_on_off() -> None:
 
 
 @pytest.mark.asyncio
-async def test_holiday_datetime_set_start_preserves_end() -> None:
+async def test_holiday_datetime_set_start_leaves_end_to_the_client() -> None:
+    """The other end is not taken from (possibly stale) coordinator data."""
     from custom_components.mixergy_tank.datetime import MixergyHolidayDateTime
 
     end = datetime(2026, 8, 20, 12, 0, tzinfo=UTC)
@@ -132,20 +133,18 @@ async def test_holiday_datetime_set_start_preserves_end() -> None:
 
     start = datetime(2026, 8, 10, 9, 0, tzinfo=UTC)
     await ent.async_set_value(start)
-    coordinator.client.set_holiday_dates.assert_awaited_once_with(start, end)
+    coordinator.client.set_holiday_dates.assert_awaited_once_with(start, None)
 
 
 @pytest.mark.asyncio
-async def test_holiday_datetime_set_start_defaults_end_when_unset() -> None:
+async def test_holiday_datetime_set_end_leaves_start_to_the_client() -> None:
     from custom_components.mixergy_tank.datetime import MixergyHolidayDateTime
 
-    coordinator = _coordinator()  # no existing holiday_end
-    ent = MixergyHolidayDateTime(coordinator, is_start=True)
-    start = datetime(2026, 8, 10, 9, 0, tzinfo=UTC)
-    await ent.async_set_value(start)
-    args = coordinator.client.set_holiday_dates.await_args.args
-    assert args[0] == start
-    assert args[1] == start + timedelta(days=7)
+    coordinator = _coordinator(holiday_start=datetime(2026, 8, 1, tzinfo=UTC))
+    ent = MixergyHolidayDateTime(coordinator, is_start=False)
+    end = datetime(2026, 8, 10, 9, 0, tzinfo=UTC)
+    await ent.async_set_value(end)
+    coordinator.client.set_holiday_dates.assert_awaited_once_with(None, end)
 
 
 def test_holiday_datetime_native_value() -> None:

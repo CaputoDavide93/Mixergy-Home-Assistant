@@ -144,9 +144,12 @@ class MixergyConfigFlow(ConfigFlow, domain=DOMAIN):
                 # On failure we fall back to manual serial entry.
                 try:
                     self._tanks = await client.async_list_tanks()
+                except MixergyAuthError:
+                    errors["base"] = "invalid_auth"
                 except MixergyConnectionError:
                     self._tanks = []
-                return await self.async_step_tank()
+                if "base" not in errors:
+                    return await self.async_step_tank()
 
         return self.async_show_form(
             step_id="user",
@@ -178,6 +181,8 @@ class MixergyConfigFlow(ConfigFlow, domain=DOMAIN):
 
             try:
                 await client.test_connection()
+            except MixergyAuthError:
+                errors["base"] = "invalid_auth"
             except MixergyTankNotFoundError:
                 errors[CONF_SERIAL_NUMBER] = "tank_not_found"
             except MixergyConnectionError:

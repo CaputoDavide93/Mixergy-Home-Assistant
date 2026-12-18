@@ -306,3 +306,46 @@ async def test_unexpected_tank_step_error_is_reported_as_unknown(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "tank"
     assert result["errors"] == {"base": "unknown"}
+
+
+async def test_auth_error_while_listing_tanks_shows_invalid_auth(
+    hass: HomeAssistant,
+) -> None:
+    """A revoked login at the tank listing must not crash the flow."""
+    client = _client()
+    client.async_list_tanks = AsyncMock(side_effect=MixergyAuthError("revoked"))
+
+    with patch(_CLIENT, return_value=client):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"username": MOCK_USERNAME, "password": MOCK_PASSWORD},
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_auth_error_at_the_tank_step_shows_invalid_auth(
+    hass: HomeAssistant,
+) -> None:
+    with patch(
+        _CLIENT, return_value=_client(connection=MixergyAuthError("revoked"))
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"username": MOCK_USERNAME, "password": MOCK_PASSWORD},
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_SERIAL_NUMBER: "MX999999"}
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "tank"
+    assert result["errors"] == {"base": "invalid_auth"}

@@ -1476,3 +1476,18 @@ async def test_oversized_measurement_surfaces_as_connection_error(
 
     with pytest.raises(MixergyConnectionError):
         await client.fetch_measurement()
+
+
+@pytest.mark.parametrize("which", ["settings", "schedule"])
+async def test_fetch_all_surfaces_auth_error_even_with_cached_values(
+    api_client: MixergyApiClient, which: str
+) -> None:
+    """A persistent 403 must start reauth, not hide behind the cached copy."""
+    first = await api_client.fetch_all()
+    assert first is not None
+
+    failing = AsyncMock(side_effect=MixergyAuthError("403"))
+    setattr(api_client, f"fetch_{which}", failing)
+
+    with pytest.raises(MixergyAuthError):
+        await api_client.fetch_all()
