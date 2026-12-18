@@ -4,8 +4,11 @@ name: Dependabot auto-merge
 # patch or minor update (or a pinned-commit bump). GitHub then merges it once
 # every required check is green. Majors, Docker base images and Terraform are
 # left for the Sunday sweep; pull requests from anyone else are ignored. No
-# code from the pull request is checked out or run.
-on: pull_request_target
+# code from the pull request is checked out or run. It listens to `pull_request`,
+# not `pull_request_target`: GitHub refuses `pull_request_target` on public
+# repositories unless an Actions policy allows it, and every run ended in
+# startup_failure.
+on: pull_request
 
 permissions:
   contents: read
