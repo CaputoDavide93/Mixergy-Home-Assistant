@@ -6,7 +6,7 @@ PYTHON := .venv/bin/python
 venv: ## Home Assistant 2026.8.2 test environment, built with uv
 	uv venv -q --allow-existing --python 3.14 .venv
 	VIRTUAL_ENV=.venv uv pip install -q -r requirements-test.txt \
-		homeassistant==2026.8.2 pytest-homeassistant-custom-component==0.13.356
+		homeassistant==2026.8.2 pytest-homeassistant-custom-component==0.13.356 habluetooth==6.26.5
 
 test: ## The pytest suite, with the coverage floor CI enforces
 	$(PYTHON) -m pytest tests -q --cov=custom_components.mixergy_tank --cov-fail-under=95

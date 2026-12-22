@@ -101,6 +101,10 @@ jobs:
             # flow tests skip themselves where it is absent, so the minimum
             # leg still runs everything else.
             requirements+=("pytest-homeassistant-custom-component==0.13.356")
+            # The version Home Assistant 2026.8.2 names in package_constraints.txt:
+            # newer releases removed habluetooth.util.recover_adapter, which the
+            # plugin patches. Bump it with the two versions above.
+            requirements+=("habluetooth==6.26.5")
           fi
           python -m pip install -r requirements-test.txt "${requirements[@]}"
 
